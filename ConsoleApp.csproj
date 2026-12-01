@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="NPOI" Version="2.7.5" />
-    <None Include="../data/LR5-var3.xls" Link="data/LR5-var3.xls" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="data/LR5-var3.xls" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

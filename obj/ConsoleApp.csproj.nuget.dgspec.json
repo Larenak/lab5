@@ -10,7 +10,7 @@
         "projectUniqueName": "D:\\Projects\\Projects\\Practice\\Lab5\\ConsoleApp\\ConsoleApp.csproj",
         "projectName": "ConsoleApp",
         "projectPath": "D:\\Projects\\Projects\\Practice\\Lab5\\ConsoleApp\\ConsoleApp.csproj",
-        "packagesPath": "D:\\Projects\\Projects\\Practice\\.tools\\packages",
+        "packagesPath": "C:\\Users\\79824\\.nuget\\packages\\",
         "outputPath": "D:\\Projects\\Projects\\Practice\\Lab5\\ConsoleApp\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
@@ -20,7 +20,7 @@
           "net10.0"
         ],
         "sources": {
-          "D:\\Projects\\Projects\\Practice\\.tools\\nuget": {}
+          "https://api.nuget.org/v3/index.json": {}
         },
         "frameworks": {
           "net10.0": {
