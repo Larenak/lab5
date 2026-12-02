@@ -66,45 +66,33 @@ internal class MuseumService
 
     public void Delete(int table, int id)
     {
+        int removed = 0;
+        if (table == 1 && Tickets.Any(item => item.ExhibitId == id))
+        {
+            throw new ArgumentException("Удаление невозможно: на экспонат ссылаются билеты.");
+        }
+
+        if (table == 2 && Tickets.Any(item => item.VisitorId == id))
+        {
+            throw new ArgumentException("Удаление невозможно: на посетителя ссылаются билеты.");
+        }
+
         if (table == 1)
         {
-            Exhibit? exhibit = Exhibits.FirstOrDefault(item => item.Id == id);
-            if (exhibit == null)
-            {
-                throw new ArgumentException("Экспонат не найден.");
-            }
-
-            if (Tickets.Any(item => item.ExhibitId == id))
-            {
-                throw new ArgumentException("Удаление невозможно: на экспонат ссылаются билеты.");
-            }
-
-            Exhibits.Remove(exhibit);
+            removed = Exhibits.RemoveAll(item => item.Id == id);
         }
         else if (table == 2)
         {
-            Visitor? visitor = Visitors.FirstOrDefault(item => item.Id == id);
-            if (visitor == null)
-            {
-                throw new ArgumentException("Посетитель не найден.");
-            }
-
-            if (Tickets.Any(item => item.VisitorId == id))
-            {
-                throw new ArgumentException("Удаление невозможно: на посетителя ссылаются билеты.");
-            }
-
-            Visitors.Remove(visitor);
+            removed = Visitors.RemoveAll(item => item.Id == id);
         }
         else
         {
-            Ticket? ticket = Tickets.FirstOrDefault(item => item.Id == id);
-            if (ticket == null)
-            {
-                throw new ArgumentException("Билет не найден.");
-            }
+            removed = Tickets.RemoveAll(item => item.Id == id);
+        }
 
-            Tickets.Remove(ticket);
+        if (removed == 0)
+        {
+            throw new ArgumentException("Запись не найдена.");
         }
     }
 

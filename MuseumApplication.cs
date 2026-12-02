@@ -13,16 +13,22 @@ internal class MuseumApplication
     {
         int command = 0;
         bool running = true;
+        bool firstRun = true;
         Console.WriteLine("База данных «Музей». Лабораторная работа №5, вариант 3.");
-        TryLoad(Path.Combine(AppContext.BaseDirectory, "data", "LR5-var3.xls"));
         try
         {
             while (running)
             {
-                PrintMenu();
-                command = Input.ReadInt("Выберите действие: ", 0, 6);
                 try
                 {
+                    if (firstRun)
+                    {
+                        firstRun = false;
+                        LoadFile(Path.Combine(AppContext.BaseDirectory, "data", "LR5-var3.xls"));
+                    }
+
+                    PrintMenu();
+                    command = Input.ReadInt("Выберите действие: ", 0, 6);
                     switch (command)
                     {
                         case 1:
@@ -50,7 +56,8 @@ internal class MuseumApplication
                 }
                 catch (Exception exception) when (exception is IOException || exception is InvalidDataException
                     || exception is UnauthorizedAccessException || exception is ArgumentException
-                    || exception is InvalidOperationException || exception is NotSupportedException)
+                    || exception is InvalidOperationException || exception is NotSupportedException
+                    || exception is FormatException || exception is OverflowException)
                 {
                     Console.WriteLine($"Ошибка: {exception.Message}");
                 }
@@ -66,21 +73,12 @@ internal class MuseumApplication
         }
     }
 
-    private void TryLoad(string path)
+    private void LoadFile(string path)
     {
-        try
-        {
-            _museum = ExcelStorage.Load(path);
-            _hasChanges = false;
-            Console.WriteLine($"База загружена. Экспонаты: {_museum.Exhibits.Count}; "
-                + $"посетители: {_museum.Visitors.Count}; билеты: {_museum.Tickets.Count}.");
-        }
-        catch (Exception exception) when (exception is IOException || exception is InvalidDataException
-            || exception is UnauthorizedAccessException || exception is ArgumentException
-            || exception is InvalidOperationException || exception is NotSupportedException)
-        {
-            Console.WriteLine($"Ошибка чтения: {exception.Message}");
-        }
+        _museum = ExcelStorage.Load(path);
+        _hasChanges = false;
+        Console.WriteLine($"База загружена. Экспонаты: {_museum.Exhibits.Count}; "
+            + $"посетители: {_museum.Visitors.Count}; билеты: {_museum.Tickets.Count}.");
     }
 
     private static void PrintMenu()
@@ -109,7 +107,7 @@ internal class MuseumApplication
     {
         if (ConfirmDiscard())
         {
-            TryLoad(Input.ReadText("Путь к файлу .xls: ").Trim('"'));
+            LoadFile(Input.ReadText("Путь к файлу .xls: ").Trim('"'));
         }
     }
 
@@ -135,19 +133,13 @@ internal class MuseumApplication
     private void ShowTable()
     {
         int table = ChooseTable();
-        if (table == 1)
+        string[] headers =
         {
-            Console.WriteLine("ID | Название | Эпоха");
-        }
-        else if (table == 2)
-        {
-            Console.WriteLine("ID | Имя | Возраст | Город проживания");
-        }
-        else
-        {
-            Console.WriteLine("ID | ID экспоната | ID посетителя | Дата | Стоимость");
-        }
-
+            "ID | Название | Эпоха",
+            "ID | Имя | Возраст | Город проживания",
+            "ID | ID экспоната | ID посетителя | Дата | Стоимость"
+        };
+        Console.WriteLine(headers[table - 1]);
         ShowRows(_museum.GetRows(table));
     }
 
@@ -164,12 +156,10 @@ internal class MuseumApplication
         for (index = 0; index < rows.Count; index++)
         {
             Console.WriteLine(rows[index]);
-            if ((index + 1) % 15 == 0 && index + 1 < rows.Count)
+            if ((index + 1) % 15 == 0 && index + 1 < rows.Count
+                && Input.ReadInt("Следующая страница? 1 — да, 0 — в меню: ", 0, 1) == 0)
             {
-                if (Input.ReadInt("Следующая страница? 1 — да, 0 — в меню: ", 0, 1) == 0)
-                {
-                    return;
-                }
+                return;
             }
         }
     }

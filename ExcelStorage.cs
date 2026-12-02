@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -18,48 +19,15 @@ internal static class ExcelStorage
         ISheet exhibits = GetSheet(workbook, "Экспонаты", "ID экспоната", "Название", "Эпоха");
         ISheet visitors = GetSheet(workbook, "Посетители", "ID посетителя", "Имя", "Возраст", "Город проживания");
         ISheet tickets = GetSheet(workbook, "Билеты", "ID билета", "ID экспоната", "ID посетителя", "Дата", "Стоимость");
-        IRow? row = null;
-        int index = 1;
-
-        try
-        {
-            for (index = 1; index <= exhibits.LastRowNum; index++)
-            {
-                row = exhibits.GetRow(index);
-                if (!IsEmpty(row))
-                {
-                    museum.AddExhibit(new Exhibit(ReadInt(row!, 0), ReadText(row!, 1), ReadText(row!, 2)));
-                }
-            }
-
-            for (index = 1; index <= visitors.LastRowNum; index++)
-            {
-                row = visitors.GetRow(index);
-                if (!IsEmpty(row))
-                {
-                    museum.AddVisitor(new Visitor(ReadInt(row!, 0), ReadText(row!, 1),
-                        ReadInt(row!, 2), ReadText(row!, 3)));
-                }
-            }
-
-            for (index = 1; index <= tickets.LastRowNum; index++)
-            {
-                row = tickets.GetRow(index);
-                if (!IsEmpty(row))
-                {
-                    museum.AddTicket(new Ticket(ReadInt(row!, 0), ReadInt(row!, 1),
-                        ReadInt(row!, 2), ReadDate(row!, 3), ReadMoney(row!, 4)));
-                }
-            }
-        }
-        catch (ArgumentException exception)
-        {
-            throw new InvalidDataException($"Строка {index + 1}: {exception.Message}", exception);
-        }
-        catch (FormatException exception)
-        {
-            throw new InvalidDataException($"Строка {index + 1}: {exception.Message}", exception);
-        }
+        ReadRows(exhibits).Select(row => new Exhibit(int.Parse(ReadText(row, 0)),
+            ReadText(row, 1), ReadText(row, 2))).ToList().ForEach(museum.AddExhibit);
+        ReadRows(visitors).Select(row => new Visitor(int.Parse(ReadText(row, 0)),
+            ReadText(row, 1), int.Parse(ReadText(row, 2)), ReadText(row, 3)))
+            .ToList().ForEach(museum.AddVisitor);
+        ReadRows(tickets).Select(row => new Ticket(int.Parse(ReadText(row, 0)),
+            int.Parse(ReadText(row, 1)), int.Parse(ReadText(row, 2)), ReadDate(row, 3),
+            decimal.Parse(ReadText(row, 4).Replace(',', '.'), CultureInfo.InvariantCulture)))
+            .ToList().ForEach(museum.AddTicket);
 
         return museum;
     }
@@ -73,40 +41,33 @@ internal static class ExcelStorage
         }
 
         using var workbook = new HSSFWorkbook();
-        ISheet exhibits = CreateSheet(workbook, "Экспонаты", "ID экспоната", "Название", "Эпоха");
-        ISheet visitors = CreateSheet(workbook, "Посетители", "ID посетителя", "Имя", "Возраст", "Город проживания");
-        ISheet tickets = CreateSheet(workbook, "Билеты", "ID билета", "ID экспоната", "ID посетителя", "Дата", "Стоимость");
+        ISheet exhibits = workbook.CreateSheet("Экспонаты");
+        ISheet visitors = workbook.CreateSheet("Посетители");
+        ISheet tickets = workbook.CreateSheet("Билеты");
         ICellStyle dateStyle = workbook.CreateCellStyle();
-        IRow row = exhibits.GetRow(0);
         int index = 0;
         dateStyle.DataFormat = workbook.CreateDataFormat().GetFormat("dd.mm.yyyy");
+        tickets.SetDefaultColumnStyle(3, dateStyle);
+        WriteRow(exhibits, 0, "ID экспоната", "Название", "Эпоха");
+        WriteRow(visitors, 0, "ID посетителя", "Имя", "Возраст", "Город проживания");
+        WriteRow(tickets, 0, "ID билета", "ID экспоната", "ID посетителя", "Дата", "Стоимость");
 
         for (index = 0; index < museum.Exhibits.Count; index++)
         {
-            row = exhibits.CreateRow(index + 1);
-            row.CreateCell(0).SetCellValue(museum.Exhibits[index].Id);
-            row.CreateCell(1).SetCellValue(museum.Exhibits[index].Name);
-            row.CreateCell(2).SetCellValue(museum.Exhibits[index].Era);
+            WriteRow(exhibits, index + 1, museum.Exhibits[index].Id,
+                museum.Exhibits[index].Name, museum.Exhibits[index].Era);
         }
 
         for (index = 0; index < museum.Visitors.Count; index++)
         {
-            row = visitors.CreateRow(index + 1);
-            row.CreateCell(0).SetCellValue(museum.Visitors[index].Id);
-            row.CreateCell(1).SetCellValue(museum.Visitors[index].Name);
-            row.CreateCell(2).SetCellValue(museum.Visitors[index].Age);
-            row.CreateCell(3).SetCellValue(museum.Visitors[index].City);
+            WriteRow(visitors, index + 1, museum.Visitors[index].Id, museum.Visitors[index].Name,
+                museum.Visitors[index].Age, museum.Visitors[index].City);
         }
 
         for (index = 0; index < museum.Tickets.Count; index++)
         {
-            row = tickets.CreateRow(index + 1);
-            row.CreateCell(0).SetCellValue(museum.Tickets[index].Id);
-            row.CreateCell(1).SetCellValue(museum.Tickets[index].ExhibitId);
-            row.CreateCell(2).SetCellValue(museum.Tickets[index].VisitorId);
-            row.CreateCell(3).SetCellValue(museum.Tickets[index].Date);
-            row.GetCell(3).CellStyle = dateStyle;
-            row.CreateCell(4).SetCellValue((double)museum.Tickets[index].Price);
+            WriteRow(tickets, index + 1, museum.Tickets[index].Id, museum.Tickets[index].ExhibitId,
+                museum.Tickets[index].VisitorId, museum.Tickets[index].Date, museum.Tickets[index].Price);
         }
 
         string fullPath = Path.GetFullPath(path);
@@ -141,12 +102,10 @@ internal static class ExcelStorage
     {
         ISheet sheet = workbook.GetSheet(name)
             ?? throw new InvalidDataException($"Не найден лист «{name}».");
-        IRow row = sheet.GetRow(0)
-            ?? throw new InvalidDataException($"Нет заголовков на листе «{name}».");
         int index = 0;
         for (index = 0; index < headers.Length; index++)
         {
-            if (row.GetCell(index)?.ToString()?.Trim() != headers[index])
+            if (sheet.GetRow(0)?.GetCell(index)?.ToString()?.Trim() != headers[index])
             {
                 throw new InvalidDataException($"Лист «{name}»: ожидается столбец «{headers[index]}».");
             }
@@ -155,28 +114,46 @@ internal static class ExcelStorage
         return sheet;
     }
 
-    private static ISheet CreateSheet(HSSFWorkbook workbook, string name, params string[] headers)
+    private static void WriteRow(ISheet sheet, int number, params object[] values)
     {
-        ISheet sheet = workbook.CreateSheet(name);
-        IRow row = sheet.CreateRow(0);
+        IRow row = sheet.CreateRow(number);
+        ICell? cell = null;
         int index = 0;
-        for (index = 0; index < headers.Length; index++)
+        for (index = 0; index < values.Length; index++)
         {
-            row.CreateCell(index).SetCellValue(headers[index]);
-            sheet.SetColumnWidth(index, 24 * 256);
-        }
+            cell = row.CreateCell(index);
+            if (values[index] is DateTime)
+            {
+                cell.SetCellValue((DateTime)values[index]);
+            }
+            else if (values[index] is string)
+            {
+                cell.SetCellValue((string)values[index]);
+            }
+            else
+            {
+                cell.SetCellValue(Convert.ToDouble(values[index]));
+            }
 
-        return sheet;
+            if (number == 0)
+            {
+                sheet.SetColumnWidth(index, 24 * 256);
+            }
+        }
     }
 
-    private static bool IsEmpty(IRow? row)
+    private static IEnumerable<IRow> ReadRows(ISheet sheet)
     {
-        return row == null || row.Cells.All(cell => string.IsNullOrWhiteSpace(cell.ToString()));
+        return Enumerable.Range(1, sheet.LastRowNum).Select(sheet.GetRow)
+            .Where(row => row != null && row.Cells.Any(cell => !string.IsNullOrWhiteSpace(cell.ToString())));
     }
 
     private static string ReadText(IRow row, int column)
     {
-        string text = row.GetCell(column)?.ToString()?.Trim() ?? string.Empty;
+        ICell? cell = row.GetCell(column);
+        string text = cell?.CellType == CellType.Numeric
+            ? cell.NumericCellValue.ToString(CultureInfo.InvariantCulture)
+            : cell?.ToString()?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(text))
         {
             throw new FormatException($"Столбец {column + 1}: пустая ячейка.");
@@ -185,48 +162,12 @@ internal static class ExcelStorage
         return text;
     }
 
-    private static int ReadInt(IRow row, int column)
-    {
-        int value = 0;
-        if (!int.TryParse(ReadText(row, column), out value))
-        {
-            throw new FormatException($"Столбец {column + 1}: требуется целое число.");
-        }
-
-        return value;
-    }
-
-    private static decimal ReadMoney(IRow row, int column)
-    {
-        ICell? cell = row.GetCell(column);
-        decimal value = 0;
-        if (cell != null && cell.CellType == CellType.Numeric)
-        {
-            if (!double.IsFinite(cell.NumericCellValue)
-                || cell.NumericCellValue < 0 || cell.NumericCellValue > 1000000)
-            {
-                throw new FormatException("Некорректная стоимость билета.");
-            }
-
-            return (decimal)cell.NumericCellValue;
-        }
-
-        string text = ReadText(row, column).Replace(',', '.');
-        if (!decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value))
-        {
-            throw new FormatException("Некорректная стоимость билета.");
-        }
-
-        return value;
-    }
-
     private static DateTime ReadDate(IRow row, int column)
     {
         ICell? cell = row.GetCell(column);
-        DateTime value = DateTime.MinValue;
-        if (cell != null && cell.CellType == CellType.Numeric)
+        if (cell?.CellType == CellType.Numeric)
         {
-            if (cell.NumericCellValue < 1 || cell.NumericCellValue > 2958465)
+            if (!double.IsFinite(cell.NumericCellValue) || cell.NumericCellValue < 1 || cell.NumericCellValue > 2958465)
             {
                 throw new FormatException("Некорректная дата Excel.");
             }
@@ -234,12 +175,6 @@ internal static class ExcelStorage
             return DateUtil.GetJavaDate(cell.NumericCellValue).Date;
         }
 
-        if (!DateTime.TryParseExact(ReadText(row, column), "dd.MM.yyyy",
-            CultureInfo.InvariantCulture, DateTimeStyles.None, out value))
-        {
-            throw new FormatException("Некорректная дата посещения.");
-        }
-
-        return value;
+        return DateTime.ParseExact(ReadText(row, column), "dd.MM.yyyy", CultureInfo.InvariantCulture);
     }
 }
